@@ -60,7 +60,8 @@
       padding: 0;
       border: 1px solid #90caf9;
       border-radius: 50%;
-      background: linear-gradient(180deg, #42a5f5 0%, #1565c0 100%);
+      /*background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%);*/
+      background: #57a8f7;
       color: #fff;
       overflow: hidden;
       cursor: pointer;
@@ -102,7 +103,10 @@
     }
 
     .hint-badge {
-      display: block;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
       background: rgba(0, 0, 0, 0.45);
       border: 1px solid #ffd54f;
       color: #ffd54f;
@@ -111,8 +115,28 @@
       padding: 2px 6px;
       border-radius: 6px;
       margin-bottom: 6px;
+      min-height: 24px;
+    }
+
+    .hint-text {
+      flex: 1;
       text-align: center;
-      min-height: 22px;
+    }
+
+    .overlap-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      color: #c8e6c9;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .overlap-toggle input {
+      margin: 0;
+      accent-color: #42a5f5;
     }
 
     /* 8-Column Grid */
@@ -131,6 +155,7 @@
 
     #tableau {
       flex: 1;
+      align-items: stretch;
     }
 
     #btn-new {
@@ -144,7 +169,7 @@
     }
 
     .col {
-      min-height: 160px;
+      min-height: 100%;
       border-radius: 6px;
     }
 
@@ -181,6 +206,24 @@
       overflow: hidden;
       cursor: pointer;
       touch-action: manipulation;
+    }
+
+    .cascades.overlap .card {
+      margin-bottom: 0;
+      padding: 3px 0 18px;
+    }
+
+    .cascades.overlap .card + .card {
+      margin-top: -22px;
+    }
+
+    .cascades.overlap .card .suit {
+      font-size: 22px;
+    }
+
+    .cascades.overlap .card .rank {
+      top: 14px;
+      font-size: 13px;
     }
 
     .cell .card {
@@ -223,7 +266,7 @@
     }
 
     /* Highlights matching desktop semantics */
-    .hilite-next   { box-shadow: 0 0 0 2px #9e9e9e inset, 0 1px 3px rgba(0,0,0,0.4); }
+    .hilite-next   { box-shadow: 0 0 0 3px #9e9e9e inset, 0 1px 3px rgba(0,0,0,0.4); }
     .hilite-blue   { box-shadow: 0 0 0 3px #42a5f5 inset, 0 0 8px #42a5f5; transform: translateY(-2px); }
     .hilite-yellow { box-shadow: 0 0 0 3px #ffee58 inset, 0 0 6px #ffee58; }
     .hilite-auto   { box-shadow: 0 0 0 3px #9ccc65 inset; }
@@ -309,7 +352,13 @@
       <div class="game-label" id="game-title">#1</div>
     </div>
 
-    <div class="hint-badge" id="hint-badge"></div>
+    <div class="hint-badge" id="hint-badge">
+      <span class="hint-text" id="hint-text">&nbsp;</span>
+      <label class="overlap-toggle" title="Toggle Card Overlap">
+        <input type="checkbox" id="chk-overlap" checked />
+        <span>Overlap</span>
+      </label>
+    </div>
 
     <!-- Top Row: 4 FreeCells + 4 HomeCells (Desktop order: D, C, H, S) -->
     <div class="grid-8 top-row" id="top-row"></div>
@@ -523,7 +572,7 @@
         }
 
         if (ecount > 0) {
-          for (let k = z[c]; k > 1; k--) {
+          for (let k = z[c]; k > 0; k--) {
             if (!(z[c] === k || nodeSequence(tableau, [c, k + 1, c, k + 1]))) break;
             if (ecount * (fcount + 1) > z[c] - k) {
               const node = [];
@@ -558,7 +607,9 @@
       webworker: true,
       audit: '',
       speedIndex: 0,
+      overlap: false,
       speedIndex: 0,
+      overlap: false,
       selected: [] // [{ col, row, code }]
     };
 
@@ -700,8 +751,7 @@
         if (code) {
           cell.appendChild(makeCardEl(code, c, 0));
         } else {
-          const glyph = c < 4 ? '\u25CB' : SUIT_EMOJI[c - 4];
-          cell.innerHTML = `<span class="suit">${glyph}</span>`;
+          cell.innerHTML = c < 4 ? '' : `<span class="suit">${SUIT_EMOJI[c - 4]}</span>`;
         }
         topRow.appendChild(cell);
       }
@@ -712,7 +762,7 @@
 
       for (let c = 0; c < 8; c++) {
         const colDiv = document.createElement('div');
-        colDiv.className = 'col cascades';
+        colDiv.className = 'col cascades' + (go.overlap ? ' overlap' : '');
         colDiv.dataset.col = c;
 
         let hasCards = false;
@@ -743,13 +793,13 @@
       solveBtn.classList.toggle('solved', go.isSolved);
       solveBtn.classList.toggle('busy', go.isBusy);
 
-      const hintBadge = document.getElementById('hint-badge');
+      const hintText = document.getElementById('hint-text');
       if (!stack.isEof() && go.isSolved) {
-        hintBadge.textContent = `Hint: ${stack.moveText()}`;
+        hintText.textContent = `Hint: ${stack.moveText()}`;
       } else if (go.isBusy) {
-        hintBadge.textContent = 'Solving...';
+        hintText.textContent = 'Solving...';
       } else {
-        hintBadge.textContent = isKings(stack.tableau) ? 'Solved!' : String.fromCharCode(160);
+        hintText.textContent = isKings(stack.tableau) ? 'Solved!' : String.fromCharCode(160);
       }
     }
 
@@ -832,7 +882,7 @@
       const dist = Math.hypot(dx, dy);
       // Consistent visual speed scaled for 356px mobile width
       const baseMs = Math.max(85, Math.min(220, dist * 0.68));
-      return baseMs * speedFactor * [1.0, 0.35, 2.5][go.speedIndex];
+      return baseMs * speedFactor * [2.5, 1.0, 4.5][go.speedIndex];
     }
 
     async function animateMoves(moves, isForward) {
@@ -1010,8 +1060,8 @@
 
       // Case 5: Destination = Tableau Cascade (supermove check & auto-trim)
       if (cascEl) {
-        const dstCol = parseInt(cascEl.dataset.col, 10);
-        if (dstCol === selTop.col && selTop.row > 0) {
+        const clickedCol = parseInt(cascEl.dataset.col, 10);
+        if (clickedCol === selTop.col && selTop.row > 0) {
           go.selected = [];
           applyHighlights();
           return;
@@ -1022,9 +1072,16 @@
         }
 
         const selectedCodes = new Set(go.selected.map((s) => s.code));
+        const isDstEmpty = stack.tableau[clickedCol][1] === 0;
+        let targetCol = clickedCol;
+        if (isDstEmpty) {
+          for (let c = 0; c < 8; c++) {
+            if (stack.tableau[c][1] === 0) { targetCol = c; break; }
+          }
+        }
         const matchingLists = stack.nodelist[stack.index].filter(
           (list) =>
-            list[0][2] === dstCol &&
+            list[0][2] === targetCol &&
             list[0][3] !== 0 &&
             list.some((m) => selectedCodes.has(stack.tableau[m[0]][m[1]]))
         );
@@ -1048,7 +1105,7 @@
           }
 
           let dstRow = 0;
-          while (rank(stack.tableau[dstCol][dstRow + 1]) !== 0) dstRow++;
+          while (rank(stack.tableau[targetCol][dstRow + 1]) !== 0) dstRow++;
 
           const moveType =
             movable[0].row === 0
@@ -1058,7 +1115,7 @@
           const node = movable.map((item, i) => [
             item.col,
             item.row,
-            dstCol,
+            targetCol,
             dstRow + 1 + i,
             moveType
           ]);
@@ -1118,6 +1175,13 @@
       document.getElementById('info-modal').classList.add('open');
     }
 
+    const inpGameno = document.getElementById('input-gameno');
+    inpGameno.addEventListener('focus', () => {
+      setTimeout(() => inpGameno.select(), 10);
+    });
+    inpGameno.addEventListener('click', () => {
+      inpGameno.select();
+    });
     document.getElementById('btn-info').addEventListener('click', openModal);
     document.getElementById('btn-speed').addEventListener('click', (e) => { const labels = ['Normal', 'Fast', 'Slow']; const styles = [{opacity:'1',boxShadow:'0 1px 3px rgba(0,0,0,0.35)'},{opacity:'1',boxShadow:'0 0 8px #81c784'},{opacity:'0.65',boxShadow:'0 1px 3px rgba(0,0,0,0.35)'}]; go.speedIndex = (go.speedIndex + 1) % 3; e.currentTarget.title = 'Speed: ' + labels[go.speedIndex]; Object.assign(e.currentTarget.style, styles[go.speedIndex]); });
 
@@ -1147,6 +1211,13 @@
       go.isBusy = true;
       updateToolbar();
       go.solver.postMessage(stack.tableau);
+    });
+
+    const chkOverlap = document.getElementById('chk-overlap');
+    chkOverlap.checked = go.overlap;
+    chkOverlap.addEventListener('change', (e) => {
+      go.overlap = e.target.checked;
+      renderBoard();
     });
 
     // Boot
