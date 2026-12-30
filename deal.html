@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>FreeCell Deal 2</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI Emoji", "Apple Color Emoji", sans-serif;
+      background: #1b5e20;
+      color: #ffffff;
+      margin: 0;
+      padding: 8px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .board-wrap {
+      width: 100%;
+      max-width: 356px;
+      min-height: calc(100vh - 16px);
+      min-height: calc(100dvh - 16px);
+      display: flex;
+      flex-direction: column;
+      background: #144718;
+      border: 2px solid #2e7d32;
+      border-radius: 12px;
+      padding: 8px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-bottom: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #2e7d32;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 3px;
+      flex-wrap: nowrap;
+    }
+
+    button.tool-btn {
+      font-size: 17px;
+      line-height: 1;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 1px solid #90caf9;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #42a5f5 0%, #1565c0 100%);
+      color: #fff;
+      overflow: hidden;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      transition: opacity 0.15s, transform 0.08s;
+    }
+
+    button.tool-btn:active {
+      transform: scale(0.93);
+    }
+
+    button.tool-btn.disabled {
+      opacity: 0.38;
+      pointer-events: none;
+    }
+
+    button.tool-btn.solved {
+      border-color: #ffd54f;
+      box-shadow: 0 0 8px #ffd54f;
+    }
+
+    button.tool-btn.busy {
+      animation: pulse 0.9s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(0.94); opacity: 0.7; }
+      to   { transform: scale(1.06); opacity: 1; }
+    }
+
+    .game-label {
+      font-weight: 700;
+      font-size: 13px;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .hint-badge {
+      display: block;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid #ffd54f;
+      color: #ffd54f;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+      text-align: center;
+      min-height: 22px;
+    }
+
+    /* 8-Column Grid */
+    .grid-8 {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 3px;
+      text-align: center;
+    }
+
+    .top-row {
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px dashed #4caf50;
+    }
+
+    #tableau {
+      flex: 1;
+    }
+
+    #btn-new {
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .col,
+    .cell {
+      min-width: 0;
+    }
+
+    .col {
+      min-height: 160px;
+      border-radius: 6px;
+    }
+
+    .empty-slot {
+      height: 47px;
+      border-radius: 6px;
+    }
+
+    .cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      height: 47px;
+      cursor: pointer;
+    }
+
+    /* Card with rank centered directly on top of larger suit */
+    .card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-width: 0;
+      background: #e8f5e9;
+      border: 1px solid #a5d6a7;
+      border-radius: 6px;
+      padding: 8px 0;
+      margin-bottom: 4px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      overflow: hidden;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .cell .card {
+      margin-bottom: 0;
+      height: 100%;
+    }
+
+    .suit {
+      font-size: 29px;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .rank {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 14px;
+      font-weight: 900;
+      color: #ffffff;
+      line-height: 1;
+      text-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.95),
+        0 0 4px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+    }
+
+    .placeholder-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+    }
+
+    /* Highlights matching desktop semantics */
+    .hilite-next   { box-shadow: 0 0 0 2px #9e9e9e inset, 0 1px 3px rgba(0,0,0,0.4); }
+    .hilite-blue   { box-shadow: 0 0 0 3px #42a5f5 inset, 0 0 8px #42a5f5; transform: translateY(-2px); }
+    .hilite-yellow { box-shadow: 0 0 0 3px #ffee58 inset, 0 0 6px #ffee58; }
+    .hilite-auto   { box-shadow: 0 0 0 3px #9ccc65 inset; }
+    .hilite-orange { box-shadow: 0 0 0 3px #ffa726 inset, 0 0 8px #ffa726; }
+    .hilite-purple { box-shadow: 0 0 0 3px #ab47bc inset; }
+
+    /* Modal dialog for Info / Jump to Game */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #1b5e20;
+      border: 2px solid #81c784;
+      border-radius: 12px;
+      padding: 16px;
+      width: 100%;
+      max-width: 310px;
+      color: #fff;
+    }
+
+    .modal-card h3 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+    }
+
+    .modal-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .modal-row input {
+      flex: 1;
+      font-size: 16px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #a5d6a7;
+    }
+
+    .modal-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: none;
+      background: #4caf50;
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .audit-text {
+      font-size: 12px;
+      color: #c8e6c9;
+      margin-bottom: 10px;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="board-wrap">
+    <div class="toolbar">
+      <div class="btn-group">
+        <button class="tool-btn" id="btn-new" title="New Random Deal">+</button>
+        <button class="tool-btn" id="btn-restart" title="Restart Deal">&#x1F504;</button>
+        <button class="tool-btn" id="btn-prev" title="Undo">&#x25C0;&#xFE0F;</button>
+        <button class="tool-btn" id="btn-next" title="Redo / Next Solved Move">&#x25B6;&#xFE0F;</button>
+        <button class="tool-btn" id="btn-info" title="Game Info & Number">&#x2139;&#xFE0F;</button>
+        <button class="tool-btn" id="btn-speed" title="Speed: Normal">&#x1F4F6;</button>
+        <button class="tool-btn" id="btn-solve" title="Solve Position">&#x1F50D;</button>
+      </div>
+      <div class="game-label" id="game-title">#1</div>
+    </div>
+
+    <div class="hint-badge" id="hint-badge"></div>
+
+    <!-- Top Row: 4 FreeCells + 4 HomeCells (Desktop order: D, C, H, S) -->
+    <div class="grid-8 top-row" id="top-row"></div>
+
+    <!-- Tableau: 8 Columns -->
+    <div class="grid-8" id="tableau"></div>
+  </div>
+
+  <!-- Info / Jump Modal -->
+  <div class="modal-backdrop" id="info-modal">
+    <div class="modal-card">
+      <h3 id="modal-heading">FreeCell Deal</h3>
+      <div class="modal-row">
+        <input type="number" id="input-gameno" min="1" max="1000000000" placeholder="Game #" />
+        <button class="modal-btn" id="btn-load-game">Deal</button>
+      </div>
+      <div class="audit-text" id="audit-text"></div>
+      <button class="modal-btn" id="btn-close-modal" style="width: 100%; background: #2e7d32;">Close</button>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    // Desktop Suit Order: 0=D, 1=C, 2=H, 3=S
+    const SUIT_EMOJI = [
+      '\u2666\uFE0F', // 0: ♦️
+      '\u2663\uFE0F', // 1: ♣️
+      '\u2665\uFE0F', // 2: ♥️
+      '\u2660\uFE0F', // 3: ♠️
+    ];
+
+    const RANK_CHARS = ' A23456789TJQK';
+    const SUIT_CHARS = 'DCHS ';
+    const SRCCOL = 0, SRCROW = 1, DSTCOL = 2, DSTROW = 3;
+    const HOMEOFFSET = 4, MAXFREE = 4, MAXCOLS = 8, MAXROWS = 20, KING = 13;
+
+    const rank = (n) => n & 15;
+    const suit = (n) => (n >> 4) & 3;
+    const inSequence = (src, dst) => rank(src) + 1 === rank(dst) && (src & 16) !== (dst & 16);
+    const asString = (n) => (n ? RANK_CHARS[rank(n)] + SUIT_CHARS[suit(n)] : '  ');
+    const zeroArray = (len) => new Array(len).fill(0);
+
+    function encodeCard(r, s) {
+      return r + s * 16 + 64;
+    }
+
+    function isKings(tableau) {
+      for (let c = HOMEOFFSET; c < MAXCOLS; c++) {
+        if (rank(tableau[c][0]) !== KING) return false;
+      }
+      return true;
+    }
+
+    // Microsoft FreeCell Shuffle (matches desktop shuffle() & Game #1)
+    function dealMicrosoftDeck(gameno) {
+      let seed = (gameno || Math.floor(Math.random() * 1000000) + 1) >>> 0;
+      const actualGame = seed;
+      const deck = [];
+      for (let j = 0; j < 52; j++) deck.push(j);
+
+      let i = 52;
+      while (--i) {
+        seed = (Math.imul(seed, 214013) + 2531011) & 0x7fffffff;
+        const rand = seed >> 16;
+        const j = rand % (i + 1);
+        const tmp = deck[i];
+        deck[i] = deck[j];
+        deck[j] = tmp;
+      }
+      deck.reverse();
+
+      // Convert deck index 0..51 (AC, AD, AH, AS...) to desktop bit-packed card int
+      return {
+        gameno: actualGame,
+        cards: deck.map((idx) => {
+          const r = Math.floor(idx / 4) + 1;
+          const rawSuit = idx % 4; // 0=C, 1=D, 2=H, 3=S
+          const s = rawSuit === 0 ? 1 : rawSuit === 1 ? 0 : rawSuit; // swap D & C -> 0=D, 1=C, 2=H, 3=S
+          return encodeCard(r, s);
+        })
+      };
+    }
+
+    // Core Move & Autoplay Engine (from freecell2.js / solver2.js)
+    function play(tableau, move) {
+      tableau[move[DSTCOL]][move[DSTROW]] = tableau[move[SRCCOL]][move[SRCROW]];
+      tableau[move[SRCCOL]][move[SRCROW]] = 0;
+    }
+
+    function undo(tableau, node) {
+      for (let i = node.length - 1; i >= 0; i--) {
+        const move = node[i];
+        tableau[move[SRCCOL]][move[SRCROW]] = tableau[move[DSTCOL]][move[DSTROW]];
+        if (
+          move[DSTROW] === 0 &&
+          move[DSTCOL] >= HOMEOFFSET &&
+          rank(tableau[move[DSTCOL]][move[DSTROW]]) > 1
+        ) {
+          tableau[move[DSTCOL]][move[DSTROW]]--;
+        } else {
+          tableau[move[DSTCOL]][move[DSTROW]] = 0;
+        }
+      }
+    }
+
+    function adjacentHomecells(tableau, src) {
+      return (
+        ((src & 16) === 0 &&
+          rank(src) <= rank(tableau[5][0]) + 1 &&
+          rank(src) <= rank(tableau[7][0]) + 1) ||
+        ((src & 16) !== 0 &&
+          rank(src) <= rank(tableau[4][0]) + 1 &&
+          rank(src) <= rank(tableau[6][0]) + 1)
+      );
+    }
+
+    function autoplay(tableau, node) {
+      node.forEach((move) => play(tableau, move));
+
+      let safe = true;
+      while (safe) {
+        safe = false;
+        for (let c = 0; c < MAXFREE; c++) {
+          const src = tableau[c][0];
+          if (!rank(src)) continue;
+          if (
+            rank(src) === rank(tableau[suit(src) + HOMEOFFSET][0]) + 1 &&
+            (rank(src) < 3 || adjacentHomecells(tableau, src))
+          ) {
+            const move = [c, 0, suit(src) + HOMEOFFSET, 0, 'afh'];
+            node.push(move);
+            play(tableau, move);
+            safe = true;
+          }
+        }
+
+        for (let c = 0; c < MAXCOLS; c++) {
+          let r = 0;
+          while (rank(tableau[c][r + 1])) r++;
+          if (!r) continue;
+          const src = tableau[c][r];
+          if (
+            rank(src) === rank(tableau[suit(src) + HOMEOFFSET][0]) + 1 &&
+            (rank(src) < 3 || adjacentHomecells(tableau, src))
+          ) {
+            const move = [c, r, suit(src) + HOMEOFFSET, 0, 'ach'];
+            node.push(move);
+            play(tableau, move);
+            safe = true;
+          }
+        }
+      }
+      return node;
+    }
+
+    function nodeSequence(tableau, node) {
+      const src = tableau[node[0]][node[1]];
+      const dst = tableau[node[2]][node[3] - 1];
+      return inSequence(src, dst);
+    }
+
+    function gen(tableau) {
+      const nodelist = [];
+      const z = [];
+      let ecount = 0, fcount = 0, eindex = -1, findex = -1;
+
+      for (let c = 0; c < 8; c++) {
+        if (rank(tableau[c][1]) === 0) {
+          ecount++;
+          if (eindex < 0) eindex = c;
+        }
+        z[c] = 0;
+        for (let r = 1; r < 19 && rank(tableau[c][r]) !== 0; r++) z[c] = r;
+      }
+      for (let c = 0; c < 4; c++) {
+        if (rank(tableau[c][0]) === 0) {
+          fcount++;
+          if (findex < 0) findex = c;
+        }
+      }
+
+      // FreeCells
+      for (let c = 0; c < 4; c++) {
+        const src = tableau[c][0];
+        if (rank(src) !== 0) {
+          if (rank(src) - 1 === rank(tableau[suit(src) + HOMEOFFSET][0])) {
+            nodelist.push([[c, 0, suit(src) + HOMEOFFSET, 0, 'fh']]);
+          }
+          if (ecount > 0) {
+            nodelist.push([[c, 0, eindex, 1, 'fe']]);
+          }
+          for (let j = 0; j < 8; j++) {
+            if (z[j] !== 0) {
+              const node = [c, 0, j, z[j] + 1, 'fc'];
+              if (nodeSequence(tableau, node)) nodelist.push([node]);
+            }
+          }
+        }
+      }
+
+      // Cascades
+      for (let c = 0; c < 8; c++) {
+        if (z[c] === 0) continue;
+        const src = tableau[c][z[c]];
+        if (rank(src) - 1 === rank(tableau[suit(src) + HOMEOFFSET][0])) {
+          nodelist.push([[c, z[c], suit(src) + HOMEOFFSET, 0, 'ch']]);
+        }
+        if (fcount > 0) {
+          nodelist.push([[c, z[c], findex, 0, 'cf']]);
+        }
+
+        if (ecount > 0) {
+          for (let k = z[c]; k > 1; k--) {
+            if (!(z[c] === k || nodeSequence(tableau, [c, k + 1, c, k + 1]))) break;
+            if (ecount * (fcount + 1) > z[c] - k) {
+              const node = [];
+              for (let x = k, y = 1; x <= z[c]; ) node.push([c, x++, eindex, y++, 'ce']);
+              nodelist.push(node);
+            }
+          }
+        }
+
+        for (let j = 0; j < 8; j++) {
+          if (z[j] === 0 || j === c) continue;
+          for (let k = z[c]; k > 0; k--) {
+            if (!(z[c] === k || nodeSequence(tableau, [c, k + 1, c, k + 1]))) break;
+            if ((ecount + 1) * (fcount + 1) > z[c] - k && nodeSequence(tableau, [c, k, j, z[j] + 1])) {
+              const node = [];
+              for (let x = k, y = z[j] + 1; x <= z[c]; ) node.push([c, x++, j, y++, 'cc']);
+              nodelist.push(node);
+            }
+          }
+        }
+      }
+      return nodelist;
+    }
+
+    // Game State & History Stack
+    const go = {
+      gameno: 1,
+      dealCards: [],
+      isBusy: false,
+      isSolved: false,
+      solver: null,
+      webworker: true,
+      audit: '',
+      speedIndex: 0,
+      speedIndex: 0,
+      selected: [] // [{ col, row, code }]
+    };
+
+    const stack = {
+      list: [],
+      nodelist: [],
+      index: 0,
+      tableau: [],
+
+      init(gameno) {
+        const dealt = dealMicrosoftDeck(gameno);
+        go.gameno = dealt.gameno;
+        go.dealCards = dealt.cards;
+        go.audit = '';
+        this.rset();
+      },
+
+      rset() {
+        this.list = [];
+        this.nodelist = [];
+        this.index = 0;
+        go.isSolved = false;
+        go.selected = [];
+        this.tableau = Array.from({ length: 8 }, () => zeroArray(MAXROWS));
+        go.dealCards.forEach((code, idx) => {
+          const c = idx % 8;
+          const r = Math.floor(idx / 8) + 1;
+          this.tableau[c][r] = code;
+        });
+      },
+
+      tableauPlay(move) {
+        const src = this.tableau[move[0]][move[1]];
+        this.tableau[move[2]][move[3]] = src;
+        if (move[1] === 0 && move[0] >= 4 && rank(src) > 1) {
+          this.tableau[move[0]][move[1]] = src - 1;
+        } else {
+          this.tableau[move[0]][move[1]] = 0;
+        }
+      },
+
+      trimLists() {
+        while (this.list.length > this.index) this.list.pop();
+        while (this.nodelist.length > this.index + 1) this.nodelist.pop();
+      },
+
+      add(entry) {
+        if (this.list.length === this.index) {
+          this.list.push(entry);
+          this.index++;
+        } else {
+          if (JSON.stringify(entry) !== JSON.stringify(this.list[this.index])) {
+            this.trimLists();
+            this.list.push(entry);
+            this.index++;
+            go.isSolved = false;
+          } else {
+            this.index++;
+          }
+        }
+      },
+
+      get() {
+        return JSON.parse(JSON.stringify(this.list[this.index - 1]));
+      },
+
+      isEob() { return this.index < 1; },
+      isEof() { return this.list.length === this.index; },
+      dec() { this.index--; },
+      inc() { this.index++; },
+
+      moveText() {
+        if (this.isEof()) return '';
+        const node = this.list[this.index][0];
+        const src = asString(this.tableau[node[0]][node[1]]).trim();
+        const dst =
+          node[3] > 1
+            ? asString(this.tableau[node[2]][node[3] - 1]).trim()
+            : node[3] === 1
+            ? 'empty col'
+            : node[2] < 4
+            ? 'freecell'
+            : 'home';
+        return `${src} \u2192 ${dst}`;
+      }
+    };
+
+    // Web Worker Solver Setup (uses your existing js/solver-work.js)
+    function initSolver() {
+      try {
+        go.solver = new Worker('js/solver-work.js');
+        go.solver.addEventListener('message', (e) => {
+          go.isBusy = false;
+          if (e.data.result && e.data.result.length > 0) {
+            stack.trimLists();
+            stack.list = stack.list.concat(e.data.result);
+            go.isSolved = true;
+          } else {
+            go.isSolved = false;
+            alert('No solution found within search limit.');
+          }
+          go.audit = e.data.audit || '';
+          updateToolbar();
+          applyHighlights();
+        });
+      } catch (err) {
+        go.webworker = false;
+        updateToolbar();
+      }
+    }
+
+    // DOM Rendering
+    function makeCardEl(code, col, row) {
+      const r = rank(code);
+      const s = suit(code);
+      const div = document.createElement('div');
+      div.className = 'card';
+      div.dataset.col = col;
+      div.dataset.row = row;
+      div.dataset.code = code;
+      div.id = 'card-' + asString(code).trim();
+      div.innerHTML = `<span class="suit">${SUIT_EMOJI[s]}</span><span class="rank">${RANK_CHARS[r]}</span>`;
+      return div;
+    }
+
+    function renderBoard() {
+      document.getElementById('game-title').textContent = `#${go.gameno}`;
+
+      // Top Row: 4 FreeCells (0..3) + 4 HomeCells (4..7: ♦️ ♣️ ♥️ ♠️)
+      const topRow = document.getElementById('top-row');
+      topRow.innerHTML = '';
+
+      for (let c = 0; c < 8; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell ' + (c < 4 ? 'freecell' : 'homecell');
+        cell.dataset.col = c;
+
+        const code = stack.tableau[c][0];
+        if (code) {
+          cell.appendChild(makeCardEl(code, c, 0));
+        } else {
+          const glyph = c < 4 ? '\u25CB' : SUIT_EMOJI[c - 4];
+          cell.innerHTML = `<span class="suit">${glyph}</span>`;
+        }
+        topRow.appendChild(cell);
+      }
+
+      // Tableau: 8 Columns
+      const tableauEl = document.getElementById('tableau');
+      tableauEl.innerHTML = '';
+
+      for (let c = 0; c < 8; c++) {
+        const colDiv = document.createElement('div');
+        colDiv.className = 'col cascades';
+        colDiv.dataset.col = c;
+
+        let hasCards = false;
+        for (let r = 1; r < MAXROWS; r++) {
+          const code = stack.tableau[c][r];
+          if (!code) break;
+          colDiv.appendChild(makeCardEl(code, c, r));
+          hasCards = true;
+        }
+        if (!hasCards) {
+          const slot = document.createElement('div');
+          slot.className = 'empty-slot';
+          colDiv.appendChild(slot);
+        }
+        tableauEl.appendChild(colDiv);
+      }
+
+      updateToolbar();
+      applyHighlights();
+    }
+
+    function updateToolbar() {
+      document.getElementById('btn-prev').classList.toggle('disabled', stack.isEob());
+      document.getElementById('btn-next').classList.toggle('disabled', stack.isEof());
+
+      const solveBtn = document.getElementById('btn-solve');
+      solveBtn.classList.toggle('disabled', !go.webworker);
+      solveBtn.classList.toggle('solved', go.isSolved);
+      solveBtn.classList.toggle('busy', go.isBusy);
+
+      const hintBadge = document.getElementById('hint-badge');
+      if (!stack.isEof() && go.isSolved) {
+        hintBadge.textContent = `Hint: ${stack.moveText()}`;
+      } else if (go.isBusy) {
+        hintBadge.textContent = 'Solving...';
+      } else {
+        hintBadge.textContent = isKings(stack.tableau) ? 'Solved!' : String.fromCharCode(160);
+      }
+    }
+
+    function clearHighlights() {
+      document.querySelectorAll('.hilite-next, .hilite-blue, .hilite-yellow, .hilite-auto, .hilite-orange, .hilite-purple')
+        .forEach((el) => el.classList.remove('hilite-next', 'hilite-blue', 'hilite-yellow', 'hilite-auto', 'hilite-orange', 'hilite-purple'));
+    }
+
+    function getTargetEl(col, row) {
+      if (row === 0) {
+        const cell = document.querySelector(`.cell[data-col="${col}"]`);
+        return cell.querySelector('.card') || cell;
+      }
+      const colEl = document.querySelector(`.cascades[data-col="${col}"]`);
+      const cards = colEl.querySelectorAll('.card');
+      return cards[row - 1] || colEl;
+    }
+
+    function applyHighlights() {
+      clearHighlights();
+
+      // Gray outline on next cards eligible to go home
+      for (let s = 0; s < 4; s++) {
+        const nextRank = rank(stack.tableau[s + 4][0]) + 1;
+        if (nextRank <= 13) {
+          const id = 'card-' + RANK_CHARS[nextRank] + SUIT_CHARS[s];
+          const el = document.getElementById(id);
+          if (el) el.classList.add('hilite-next');
+        }
+      }
+
+      if (go.selected.length === 0) return;
+
+      // Blue highlight on selected cascade
+      go.selected.forEach((item) => {
+        const el = getTargetEl(item.col, item.row);
+        if (el) el.classList.add('hilite-blue');
+      });
+
+      // Yellow highlight on legal destinations
+      if (stack.nodelist[stack.index] === undefined) {
+        stack.nodelist[stack.index] = gen(stack.tableau);
+      }
+      const selectedCodes = new Set(go.selected.map((s) => s.code));
+
+      stack.nodelist[stack.index].forEach((moveList) => {
+        const firstMove = moveList[0];
+        const srcCode = stack.tableau[firstMove[0]][firstMove[1]];
+        if (selectedCodes.has(srcCode)) {
+          addDestHighlight(firstMove, 'hilite-yellow');
+        }
+      });
+
+      // Orange highlight if selection matches solver solution
+      if (go.isSolved && !stack.isEof()) {
+        const step = stack.list[stack.index];
+        const mainMoves = step.filter((m) => !m[4].startsWith('a'));
+        if (mainMoves.length && selectedCodes.has(stack.tableau[mainMoves[0][0]][mainMoves[0][1]])) {
+          addDestHighlight(mainMoves[0], 'hilite-orange');
+        }
+      }
+    }
+
+    function addDestHighlight(move, cls) {
+      if (move[3] === 0) {
+        const cell = document.querySelector(`.cell[data-col="${move[2]}"]`);
+        const target = cell.querySelector('.card') || cell;
+        target.classList.add(cls);
+      } else if (move[3] === 1) {
+        const slot = document.querySelector(`.cascades[data-col="${move[2]}"] .empty-slot`); if (slot) slot.classList.add(cls);
+      } else {
+        const colEl = document.querySelector(`.cascades[data-col="${move[2]}"]`);
+        const last = colEl.querySelector('.card:last-child');
+        if (last) last.classList.add(cls);
+      }
+    }
+
+    // Distance-based Native Web Animations FLIP Glide
+    function getGlideDuration(dx, dy, speedFactor) {
+      const dist = Math.hypot(dx, dy);
+      // Consistent visual speed scaled for 356px mobile width
+      const baseMs = Math.max(85, Math.min(220, dist * 0.68));
+      return baseMs * speedFactor * [1.0, 0.35, 2.5][go.speedIndex];
+    }
+
+    async function animateMoves(moves, isForward) {
+      go.isBusy = true;
+      updateToolbar();
+
+      // Group consecutive non-auto moves together; animate auto moves one by one
+      const groups = [];
+      let currentGroup = [];
+      moves.forEach((m) => {
+        const isAuto = m[4].startsWith('a');
+        if (isAuto) {
+          if (currentGroup.length) {
+            groups.push({ moves: currentGroup, auto: false });
+            currentGroup = [];
+          }
+          groups.push({ moves: [m], auto: true });
+        } else {
+          currentGroup.push(m);
+        }
+      });
+      if (currentGroup.length) groups.push({ moves: currentGroup, auto: false });
+      if (!isForward) groups.reverse();
+
+      for (const grp of groups) {
+        const stepMoves = isForward
+          ? grp.moves
+          : [...grp.moves].reverse().map((m) => [m[2], m[3], m[0], m[1], m[4]]);
+
+        // 1. FIRST: Snapshot starting positions of moving cards
+        const firstRects = stepMoves.map((m) => {
+          const el = getTargetEl(m[0], m[1]);
+          return el ? el.getBoundingClientRect() : null;
+        });
+
+        // 2. Apply state change & re-render DOM
+        stepMoves.forEach((m) => stack.tableauPlay(m));
+        go.selected = [];
+        renderBoard();
+
+        // 3. LAST + INVERT + PLAY: Glide cards from old rect to new rect
+        const speedFactor = (grp.auto ? 0.55 : 1) * (isForward ? 1 : 0.6);
+        const anims = stepMoves.map((m, idx) => {
+          const first = firstRects[idx];
+          const newEl = getTargetEl(m[2], m[3]);
+          if (!first || !newEl || !newEl.classList.contains('card')) return Promise.resolve();
+
+          const last = newEl.getBoundingClientRect();
+          const dx = first.left - last.left;
+          const dy = first.top - last.top;
+          if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return Promise.resolve();
+
+          const duration = getGlideDuration(dx, dy, speedFactor);
+          const anim = newEl.animate(
+            [
+              { transform: `translate(${dx}px, ${dy}px)`, zIndex: 50 },
+              { transform: 'translate(0, 0)', zIndex: 50 }
+            ],
+            { duration, easing: 'cubic-bezier(0.2, 0.85, 0.25, 1)' }
+          );
+          return anim.finished;
+        });
+
+        await Promise.all(anims);
+      }
+
+      if (isKings(stack.tableau)) {
+        go.isSolved = true;
+      }
+      go.isBusy = false;
+      updateToolbar();
+      applyHighlights();
+    }
+
+    // Tap Selection & Destination Routing (Desktop Rules)
+    function selectCascade(col, tappedRow) {
+      let topIdx = 1;
+      while (rank(stack.tableau[col][topIdx + 1]) !== 0) topIdx++;
+
+      // Walk up from bottom of column while alternating-color descending sequence holds,
+      // stopping at or above tappedRow (if tapped inside a valid run, selects from tapped card down;
+      // if tapped at top of run, selects entire run)
+      let idx = topIdx;
+      while (idx > tappedRow && inSequence(stack.tableau[col][idx], stack.tableau[col][idx - 1])) {
+        idx--;
+      }
+
+      go.selected = [];
+      for (let r = idx; r <= topIdx; r++) {
+        go.selected.push({ col, row: r, code: stack.tableau[col][r] });
+      }
+      applyHighlights();
+    }
+
+    function executePlayerMove(node) {
+      autoplay(stack.tableau, node);
+      stack.add(node);
+      undo(stack.tableau, stack.list[stack.index - 1]);
+      animateMoves(stack.get(), true);
+    }
+
+    function handleBoardClick(e) {
+      if (go.isBusy) return;
+
+      const cardEl = e.target.closest('.card');
+      const cellEl = e.target.closest('.cell');
+      const cascEl = e.target.closest('.cascades');
+
+      // Case 1: Nothing selected yet -> Make a selection
+      if (go.selected.length === 0) {
+        if (!cardEl) return;
+        const col = parseInt(cardEl.dataset.col, 10);
+        const row = parseInt(cardEl.dataset.row, 10);
+
+        if (row === 0 && col < 4) {
+          // FreeCell card
+          go.selected = [{ col, row: 0, code: stack.tableau[col][0] }];
+          applyHighlights();
+        } else if (row > 0) {
+          // Tableau cascade
+          selectCascade(col, row);
+        }
+        return;
+      }
+
+      // Case 2: Tapped an already-selected card -> Toggle off selection
+      if (cardEl && cardEl.classList.contains('hilite-blue')) {
+        go.selected = [];
+        applyHighlights();
+        return;
+      }
+
+      const selTop = go.selected[0];
+
+      // Case 3: Destination = FreeCell (routes to FIRST available empty slot)
+      if (cellEl && cellEl.classList.contains('freecell')) {
+        if (selTop.row === 0 && selTop.col < 4) {
+          go.selected = [];
+          applyHighlights();
+          return;
+        }
+        // Only single bottom card can go to FreeCell
+        const movingCard = go.selected[go.selected.length - 1];
+        let emptyFree = -1;
+        for (let c = 0; c < 4; c++) {
+          if (stack.tableau[c][0] === 0) {
+            emptyFree = c;
+            break;
+          }
+        }
+        if (emptyFree !== -1) {
+          executePlayerMove([[movingCard.col, movingCard.row, emptyFree, 0, 'cf']]);
+        } else {
+          go.selected = [];
+          applyHighlights();
+        }
+        return;
+      }
+
+      // Case 4: Destination = HomeCell (routes to suit-designated foundation if legal)
+      if (cellEl && cellEl.classList.contains('homecell')) {
+        const movingCard = go.selected[go.selected.length - 1];
+        const s = suit(movingCard.code);
+        const r = rank(movingCard.code);
+        const homeCol = s + HOMEOFFSET;
+        if (rank(stack.tableau[homeCol][0]) === r - 1) {
+          const moveType = movingCard.row === 0 ? 'fh' : 'ch';
+          executePlayerMove([[movingCard.col, movingCard.row, homeCol, 0, moveType]]);
+        } else {
+          go.selected = [];
+          applyHighlights();
+        }
+        return;
+      }
+
+      // Case 5: Destination = Tableau Cascade (supermove check & auto-trim)
+      if (cascEl) {
+        const dstCol = parseInt(cascEl.dataset.col, 10);
+        if (dstCol === selTop.col && selTop.row > 0) {
+          go.selected = [];
+          applyHighlights();
+          return;
+        }
+
+        if (stack.nodelist[stack.index] === undefined) {
+          stack.nodelist[stack.index] = gen(stack.tableau);
+        }
+
+        const selectedCodes = new Set(go.selected.map((s) => s.code));
+        const matchingLists = stack.nodelist[stack.index].filter(
+          (list) =>
+            list[0][2] === dstCol &&
+            list[0][3] !== 0 &&
+            list.some((m) => selectedCodes.has(stack.tableau[m[0]][m[1]]))
+        );
+
+        if (matchingLists.length > 0) {
+          // Pick the longest legal supermove list that fits within our selected cascade
+          matchingLists.sort((a, b) => b.length - a.length);
+          const allowedCodes = new Set(
+            matchingLists[0].map((m) => stack.tableau[m[0]][m[1]])
+          );
+
+          // Flash purple on trimmed cards that exceeded supermove capacity
+          const trimmed = go.selected.filter((s) => !allowedCodes.has(s.code));
+          const movable = go.selected.filter((s) => allowedCodes.has(s.code));
+
+          if (trimmed.length > 0) {
+            trimmed.forEach((t) => {
+              const el = getTargetEl(t.col, t.row);
+              if (el) el.classList.add('hilite-purple');
+            });
+          }
+
+          let dstRow = 0;
+          while (rank(stack.tableau[dstCol][dstRow + 1]) !== 0) dstRow++;
+
+          const moveType =
+            movable[0].row === 0
+              ? dstRow === 0 ? 'fe' : 'fc'
+              : dstRow === 0 ? 'ce' : 'cc';
+
+          const node = movable.map((item, i) => [
+            item.col,
+            item.row,
+            dstCol,
+            dstRow + 1 + i,
+            moveType
+          ]);
+
+          setTimeout(() => executePlayerMove(node), trimmed.length > 0 ? 180 : 0);
+        } else {
+          // Tapped an unrelated card -> switch selection to that card instead
+          if (cardEl) {
+            const col = parseInt(cardEl.dataset.col, 10);
+            const row = parseInt(cardEl.dataset.row, 10);
+            if (row > 0) {
+              selectCascade(col, row);
+              return;
+            }
+          }
+          go.selected = [];
+          applyHighlights();
+        }
+      }
+    }
+
+    // Event Listeners
+    document.querySelector('.board-wrap').addEventListener('click', (e) => {
+      if (e.target.closest('.toolbar')) return;
+      handleBoardClick(e);
+    });
+
+    document.getElementById('btn-new').addEventListener('click', () => {
+      if (go.isBusy) return;
+      stack.init();
+      renderBoard();
+    });
+
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      if (go.isBusy) return;
+      stack.rset();
+      renderBoard();
+    });
+
+    document.getElementById('btn-prev').addEventListener('click', () => {
+      if (go.isBusy || stack.isEob()) return;
+      const moves = stack.get();
+      stack.dec();
+      animateMoves(moves, false);
+    });
+
+    document.getElementById('btn-next').addEventListener('click', () => {
+      if (go.isBusy || stack.isEof()) return;
+      stack.inc();
+      animateMoves(stack.get(), true);
+    });
+
+    function openModal() {
+      document.getElementById('modal-heading').textContent = `FreeCell Deal #${go.gameno}`;
+      document.getElementById('input-gameno').value = go.gameno;
+      document.getElementById('audit-text').textContent = go.audit || 'Ready';
+      document.getElementById('info-modal').classList.add('open');
+    }
+
+    document.getElementById('btn-info').addEventListener('click', openModal);
+    document.getElementById('btn-speed').addEventListener('click', (e) => { const labels = ['Normal', 'Fast', 'Slow']; const styles = [{opacity:'1',boxShadow:'0 1px 3px rgba(0,0,0,0.35)'},{opacity:'1',boxShadow:'0 0 8px #81c784'},{opacity:'0.65',boxShadow:'0 1px 3px rgba(0,0,0,0.35)'}]; go.speedIndex = (go.speedIndex + 1) % 3; e.currentTarget.title = 'Speed: ' + labels[go.speedIndex]; Object.assign(e.currentTarget.style, styles[go.speedIndex]); });
+
+    document.getElementById('btn-load-game').addEventListener('click', () => {
+      const val = parseInt(document.getElementById('input-gameno').value, 10);
+      if (!Number.isNaN(val) && val > 0) {
+        stack.init(val);
+        renderBoard();
+      }
+      document.getElementById('info-modal').classList.remove('open');
+    });
+
+    document.getElementById('btn-close-modal').addEventListener('click', () => {
+      document.getElementById('info-modal').classList.remove('open');
+    });
+
+    document.getElementById('btn-solve').addEventListener('click', () => {
+      if (go.isBusy || !go.webworker) return;
+      if (go.isSolved) {
+        go.isSolved = false;
+        updateToolbar();
+        applyHighlights();
+        return;
+      }
+      go.selected = [];
+      applyHighlights();
+      go.isBusy = true;
+      updateToolbar();
+      go.solver.postMessage(stack.tableau);
+    });
+
+    // Boot
+    initSolver();
+    stack.init();
+    renderBoard();
+  </script>
+</body>
+</html>
