@@ -60,9 +60,8 @@
       padding: 0;
       border: 1px solid #90caf9;
       border-radius: 50%;
-      /*background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%);*/
-      background: #57a8f7;
-      color: #fff;
+      background: #ffffff;
+      color: #1565c0;
       overflow: hidden;
       cursor: pointer;
       display: inline-flex;
@@ -70,6 +69,16 @@
       justify-content: center;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
       transition: opacity 0.15s, transform 0.08s;
+    }
+
+    button.tool-btn svg {
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     button.tool-btn:active {
@@ -341,13 +350,29 @@
   <div class="board-wrap">
     <div class="toolbar">
       <div class="btn-group">
-        <button class="tool-btn" id="btn-new" title="New Random Deal">+</button>
-        <button class="tool-btn" id="btn-restart" title="Restart Deal">&#x1F504;</button>
-        <button class="tool-btn" id="btn-prev" title="Undo">&#x25C0;&#xFE0F;</button>
-        <button class="tool-btn" id="btn-next" title="Redo / Next Solved Move">&#x25B6;&#xFE0F;</button>
-        <button class="tool-btn" id="btn-info" title="Game Info & Number">&#x2139;&#xFE0F;</button>
-        <button class="tool-btn" id="btn-speed" title="Speed: Normal">&#x1F4F6;</button>
-        <button class="tool-btn" id="btn-solve" title="Solve Position">&#x1F50D;</button>
+        <button class="tool-btn" id="btn-new" title="New Random Deal"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="tool-btn" id="btn-restart" title="Restart Deal"><svg viewBox="0 0 24 24" style="fill:none"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+        <button class="tool-btn" id="btn-prev" title="Undo"><svg viewBox="0 0 24 24"><polygon points="16 5 6 12 16 19 16 5"/></svg></button>
+        <button class="tool-btn" id="btn-next" title="Redo / Next Solved Move"><svg viewBox="0 0 24 24"><polygon points="8 5 18 12 8 19 8 5"/></svg></button>
+        <button class="tool-btn" id="btn-info" title="Game Info and Number">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <circle cx="12" cy="5.5" r="1.4" fill="currentColor" stroke="none"/>
+            <line x1="12" y1="10.5" x2="12" y2="19.5"/>
+          </svg>
+        </button>
+        <button class="tool-btn" id="btn-speed" title="Speed: Normal">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="stroke:none">
+            <rect x="4.5"  y="15" width="2.4" height="4.5" rx="0.8"/>
+            <rect x="8.7"  y="12" width="2.4" height="7.5" rx="0.8"/>
+            <rect x="12.9" y="8.5" width="2.4" height="11" rx="0.8"/>
+            <rect x="17.1" y="5"  width="2.4" height="14.5" rx="0.8"/>
+            <line x1="7.8"  y1="4" x2="7.8"  y2="20" style="stroke:#ffffff;stroke-width:1.5"/>
+            <line x1="12.0" y1="4" x2="12.0" y2="20" style="stroke:#ffffff;stroke-width:1.5"/>
+            <line x1="16.2" y1="4" x2="16.2" y2="20" style="stroke:#ffffff;stroke-width:1.5"/>
+            <line x1="3.5"  y1="20.2" x2="20.5" y2="20.2" style="stroke:#ffffff;stroke-width:1.5"/>
+          </svg>
+        </button>
+        <button class="tool-btn" id="btn-solve" title="Solve Position"><svg viewBox="0 0 24 24" style="fill:none"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
       </div>
       <div class="game-label" id="game-title">#1</div>
     </div>
@@ -606,8 +631,6 @@
       solver: null,
       webworker: true,
       audit: '',
-      speedIndex: 0,
-      overlap: false,
       speedIndex: 0,
       overlap: false,
       selected: [] // [{ col, row, code }]
