@@ -655,6 +655,7 @@
         this.nodelist = [];
         this.index = 0;
         go.isSolved = false;
+        go.noSolution = false;
         go.selected = [];
         this.tableau = Array.from({ length: 8 }, () => zeroArray(MAXROWS));
         go.dealCards.forEach((code, idx) => {
@@ -732,7 +733,7 @@
             go.isSolved = true;
           } else {
             go.isSolved = false;
-            alert('No solution found within search limit.');
+            go.noSolution = true;
           }
           go.audit = e.data.audit || '';
           updateToolbar();
@@ -821,6 +822,8 @@
         hintText.textContent = `Hint: ${stack.moveText()}`;
       } else if (go.isBusy) {
         hintText.textContent = 'Solving...';
+      } else if (go.noSolution) {
+        hintText.textContent = 'No solution found';
       } else {
         hintText.textContent = isKings(stack.tableau) ? 'Solved!' : String.fromCharCode(160);
       }
@@ -909,6 +912,7 @@
     }
 
     async function animateMoves(moves, isForward) {
+      go.noSolution = false;
       go.isBusy = true;
       updateToolbar();
 
@@ -947,7 +951,7 @@
         renderBoard();
 
         // 3. LAST + INVERT + PLAY: Glide cards from old rect to new rect
-        const speedFactor = (grp.auto ? 0.55 : 1) * (isForward ? 1 : 0.6);
+        const speedFactor = (grp.auto ? 0.55 : 1) * (isForward ? 1 : 0.5);
         const anims = stepMoves.map((m, idx) => {
           const first = firstRects[idx];
           const newEl = getTargetEl(m[2], m[3]);
